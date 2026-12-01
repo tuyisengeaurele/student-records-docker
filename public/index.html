@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Records</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #f4f5f7;
+      color: #1f2933;
+    }
+
+    header {
+      background: #1e3a5f;
+      color: #fff;
+      padding: 18px 32px;
+    }
+
+    header h1 { margin: 0; font-size: 1.4rem; }
+    header p { margin: 4px 0 0; opacity: 0.8; font-size: 0.9rem; }
+
+    main {
+      max-width: 1100px;
+      margin: 24px auto;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .card h2 { margin-top: 0; font-size: 1.1rem; }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin: 12px 0 4px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd2d9;
+      border-radius: 5px;
+      font-size: 0.95rem;
+    }
+
+    .buttons { display: flex; gap: 8px; margin-top: 16px; }
+
+    button {
+      border: none;
+      border-radius: 5px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .primary { background: #1e3a5f; color: #fff; }
+    .secondary { background: #e4e7eb; color: #1f2933; }
+    .edit { background: #e8f0fe; color: #1e3a5f; }
+    .delete { background: #fde8e8; color: #b42318; }
+
+    #message {
+      margin-top: 12px;
+      font-size: 0.85rem;
+      min-height: 1.2em;
+    }
+
+    .error { color: #b42318; }
+    .success { color: #18794e; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e4e7eb; }
+    th { color: #52606d; font-weight: 600; }
+    td.actions { white-space: nowrap; }
+    td.actions button { padding: 5px 10px; }
+
+    .empty { color: #7b8794; text-align: center; padding: 24px; }
+
+    @media (max-width: 800px) {
+      main { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Student Records</h1>
+    <p>Node, Express and PostgreSQL running in Docker</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2 id="form-title">Add student</h2>
+      <form id="student-form">
+        <input type="hidden" id="student-id">
+
+        <label for="firstName">First name</label>
+        <input id="firstName" required>
+
+        <label for="lastName">Last name</label>
+        <input id="lastName" required>
+
+        <label for="email">Email</label>
+        <input id="email" type="email" required>
+
+        <label for="program">Program</label>
+        <input id="program" placeholder="e.g. Computer Engineering" required>
+
+        <label for="yearOfStudy">Year of study</label>
+        <select id="yearOfStudy">
+          <option value="1">Year 1</option>
+          <option value="2">Year 2</option>
+          <option value="3">Year 3</option>
+          <option value="4">Year 4</option>
+          <option value="5">Year 5</option>
+        </select>
+
+        <div class="buttons">
+          <button type="submit" class="primary" id="submit-btn">Add</button>
+          <button type="button" class="secondary" id="cancel-btn" hidden>Cancel</button>
+        </div>
+        <div id="message"></div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>All students (<span id="count">0</span>)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Program</th>
+            <th>Year</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="students-body"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    const api = "/api/students";
+    const form = document.getElementById("student-form");
+    const body = document.getElementById("students-body");
+    const message = document.getElementById("message");
+    const fields = ["firstName", "lastName", "email", "program", "yearOfStudy"];
+
+    let students = [];
+
+    function showMessage(text, type) {
+      message.textContent = text;
+      message.className = type;
+    }
+
+    // Avoid injecting raw user input into the table
+    function escapeHtml(value) {
+      const div = document.createElement("div");
+      div.textContent = value;
+      return div.innerHTML;
+    }
+
+    async function loadStudents() {
+      const res = await fetch(api);
+      students = await res.json();
+      document.getElementById("count").textContent = students.length;
+
+      if (students.length === 0) {
+        body.innerHTML = '<tr><td colspan="6" class="empty">No students yet. Add one using the form.</td></tr>';
+        return;
+      }
+
+      body.innerHTML = students.map((s) => `
+        <tr>
+          <td>${s.id}</td>
+          <td>${escapeHtml(s.firstName)} ${escapeHtml(s.lastName)}</td>
+          <td>${escapeHtml(s.email)}</td>
+          <td>${escapeHtml(s.program)}</td>
+          <td>${s.yearOfStudy}</td>
+          <td class="actions">
+            <button class="edit" onclick="startEdit(${s.id})">Edit</button>
+            <button class="delete" onclick="removeStudent(${s.id})">Delete</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function startEdit(id) {
+      const student = students.find((s) => s.id === id);
+      if (!student) return;
+
+      document.getElementById("student-id").value = id;
+      fields.forEach((f) => (document.getElementById(f).value = student[f]));
+      document.getElementById("form-title").textContent = `Edit student #${id}`;
+      document.getElementById("submit-btn").textContent = "Save changes";
+      document.getElementById("cancel-btn").hidden = false;
+      showMessage("", "");
+    }
+
+    function resetForm() {
+      form.reset();
+      document.getElementById("student-id").value = "";
+      document.getElementById("form-title").textContent = "Add student";
+      document.getElementById("submit-btn").textContent = "Add";
+      document.getElementById("cancel-btn").hidden = true;
+    }
+
+    async function removeStudent(id) {
+      if (!confirm(`Delete student #${id}?`)) return;
+
+      const res = await fetch(`${api}/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        showMessage(`Student #${id} deleted`, "success");
+        resetForm();
+        loadStudents();
+      } else {
+        const data = await res.json();
+        showMessage(data.error, "error");
+      }
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const id = document.getElementById("student-id").value;
+      const payload = {};
+      fields.forEach((f) => (payload[f] = document.getElementById(f).value));
+
+      const res = await fetch(id ? `${api}/${id}` : api, {
+        method: id ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        showMessage(data.errors ? data.errors.join(", ") : data.error, "error");
+        return;
+      }
+
+      showMessage(id ? "Student updated" : "Student added", "success");
+      resetForm();
+      loadStudents();
+    });
+
+    document.getElementById("cancel-btn").addEventListener("click", () => {
+      resetForm();
+      showMessage("", "");
+    });
+
+    loadStudents();
+  </script>
+</body>
+</html>
