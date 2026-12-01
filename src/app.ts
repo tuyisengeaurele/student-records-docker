@@ -1,3 +1,4 @@
+import path from "path";
 import express, { NextFunction, Request, Response } from "express";
 import { pool } from "./db";
 import studentsRouter from "./routes/students";
@@ -5,6 +6,9 @@ import studentsRouter from "./routes/students";
 const app = express();
 
 app.use(express.json());
+
+// The web page lives in /public, one level up from both src and dist
+app.use(express.static(path.join(__dirname, "..", "public")));
 
 app.get("/health", async (_req, res) => {
   try {
