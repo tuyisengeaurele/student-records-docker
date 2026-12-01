@@ -1,0 +1,58 @@
+services:
+  api:
+    build: .
+    image: student-records-api
+    container_name: student-records-api
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_NAME: ${DB_NAME:-student_records}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - student-net
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    container_name: student-records-db
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${DB_NAME:-student_records}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - student-net
+    restart: unless-stopped
+
+  # Browser UI for looking at the database, open it on port 8080
+  adminer:
+    image: adminer
+    container_name: student-records-adminer
+    ports:
+      - "8080:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    depends_on:
+      - db
+    networks:
+      - student-net
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+
+networks:
+  student-net:
